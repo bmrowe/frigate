@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 env:
-  BASE_TAG: v0.18.3
+  BASE_TAG: v0.18.4
   # blakeblackshear/frigate#24663, "Avoid buffering raw frames during watchdog
   # resets" -- the only reason this image exists. Merged to master 2026-10-15
   # and still not in any 0.18 release.
