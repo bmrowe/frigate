@@ -60,7 +60,9 @@ class GenAIClient:
     def __init__(
         self,
         genai_config: GenAIConfig,
-        timeout: int = 120,
+        # local: 300 s instead of 120. Review threads start their requests at once, so time queued
+        # behind other requests on a single-slot local server counts against this timeout.
+        timeout: int = 300,
         validate_model: bool = True,
     ) -> None:
         self.genai_config: GenAIConfig = genai_config

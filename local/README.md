@@ -7,7 +7,13 @@ with that one backport copied over the top.
 
 Earlier this branch also carried every `master` change since `v0.18.2`, because
 upstream had said there would be no further 0.18 release. `v0.18.3` shipped
-most of those anyway, so the overlay is now a single file.
+most of those anyway, so the overlay was down to that single file.
+
+It also raises the GenAI request timeout from 120 s to 300 s
+(`frigate/genai/__init__.py`). Frigate starts every review description
+request at once, so on a single-slot local llama.cpp server the time an
+alert spends queued behind earlier ones counts against the timeout; at
+~35 s a request, the fourth alert of a burst timed out.
 
 - `local/build-overlay.sh` stages the changed files and checks that the base
   image still holds the `v0.18.4` version of every file it replaces.
