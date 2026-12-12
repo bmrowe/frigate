@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
@@ -39,6 +40,13 @@ __all__ = [
 
 PROVIDERS = {}
 
+# local: review and object descriptions go to the provider one at a time. Each
+# description runs in its own thread and they all start at once, so without this
+# a burst queues on a single-slot local server, where the wait counts against the
+# request timeout. Waiting here instead means the timeout only measures the
+# request itself, however long the line is.
+_DESCRIPTION_QUEUE = threading.Semaphore(1)
+
 
 def register_genai_provider(key: GenAIProviderEnum) -> Callable:
     """Register a GenAI provider."""
@@ -60,9 +68,7 @@ class GenAIClient:
     def __init__(
         self,
         genai_config: GenAIConfig,
-        # local: 300 s instead of 120. Review threads start their requests at once, so time queued
-        # behind other requests on a single-slot local server counts against this timeout.
-        timeout: int = 300,
+        timeout: int = 120,
         validate_model: bool = True,
     ) -> None:
         self.genai_config: GenAIConfig = genai_config
@@ -131,7 +137,7 @@ class GenAIClient:
 
         response_format = build_review_description_response_format(concerns)
 
-        response = self._send(context_prompt, thumbnails, response_format)
+        response = self._send_queued(context_prompt, thumbnails, response_format)
 
         if debug_save and response:
             with open(
@@ -257,11 +263,16 @@ class GenAIClient:
             return None
 
         logger.debug(f"Sending images to genai provider with prompt: {prompt}")
-        return self._send(prompt, thumbnails)
+        return self._send_queued(prompt, thumbnails)
 
     def _init_provider(self) -> Any:
         """Initialize the client."""
         return None
+
+    def _send_queued(self, *args: Any, **kwargs: Any) -> Any:
+        """Run _send once no other description request is in flight."""
+        with _DESCRIPTION_QUEUE:
+            return self._send(*args, **kwargs)
 
     def _send(
         self,
