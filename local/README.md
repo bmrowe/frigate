@@ -19,6 +19,15 @@ request itself, however long the line. Review summaries (asked for from the UI)
 and chat skip the queue. Upstream declined a configurable timeout in
 discussion #25082 and floated a request pool instead.
 
+It also carries blakeblackshear/frigate#24988, which is on `dev` for 0.19.
+Training let Keras enlarge dataset crops to 224x224 with nearest neighbor while
+inference uses cv2's bilinear resize. For a crop much smaller than 224 px the
+two look different enough that a state model fits every training image and
+still reports one state for every live frame: `pool_shade_corner` (a 40x75 crop)
+answered Open for all 62 of its Closed images. With the backport, two training
+runs on the same dataset each got 60 or more of 62 Closed and all 24 Open right.
+Retrain any model whose crop is far from 224 px after this lands.
+
 - `local/build-overlay.sh` stages the changed files and checks that the base
   image still holds the `v0.18.4` version of every file it replaces.
 - `.github/workflows/local-build.yml` pushes `ghcr.io/bmrowe/frigate-unraid`.
