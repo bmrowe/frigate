@@ -28,6 +28,17 @@ answered Open for all 62 of its Closed images. With the backport, two training
 runs on the same dataset each got 60 or more of 62 Closed and all 24 Open right.
 Retrain any model whose crop is far from 224 px after this lands.
 
+Two more `dev` fixes ride along. blakeblackshear/frigate#24884 stops
+`stop_all_ffmpeg` from calling `communicate()` on the detect ffmpeg while the
+capture thread is still reading its stdout, which could buffer duplicate frames
+without bound or hang the stop on a config restart or a stalled camera. It sits
+next to the #24663 watchdog backport in `frigate/video/ffmpeg.py`.
+blakeblackshear/frigate#24728 makes recording retention check every review item
+whose window covers a segment instead of only the first: with alerts kept in
+`all` mode and detections in `motion` mode, a quiet segment covered by both was
+deleted on the detection's terms once continuous retention expired. Its tests
+were adapted to 0.18.4's two-value `end_time_cache`.
+
 - `local/build-overlay.sh` stages the changed files and checks that the base
   image still holds the `v0.18.4` version of every file it replaces.
 - `.github/workflows/local-build.yml` pushes `ghcr.io/bmrowe/frigate-unraid`.
