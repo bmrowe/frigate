@@ -1,0 +1,50 @@
+name: Build local 0.19
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [local-0.19]
+    paths-ignore:
+      - "docs/**"
+      - "local/README.md"
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  BASE_COMMIT: 26e80fa245f27f0588debab8c28c39bc80da3d99
+  BASE_VERSION: 0.19.0-26e80fa
+  BASE_IMAGE: ghcr.io/blakeblackshear/frigate:26e80fa@sha256:d01de862dcb5319cf8aeebb1fcb32da35bff34f514b1eb99bdf15c6d57e5c96f
+  # Not :latest, which stays on the 0.18 build as the way back.
+  IMAGE: ghcr.io/bmrowe/frigate-unraid
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Stage the overlay and check the base image
+        run: local/build-overlay.sh "$BASE_COMMIT" "$BASE_IMAGE" "$BASE_VERSION"
+
+      - name: Log into GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        run: |
+          short=$(git rev-parse --short=7 HEAD)
+          docker build local \
+            --build-arg BASE_IMAGE="$BASE_IMAGE" \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.version="$BASE_VERSION-local.$short" \
+            -t "$IMAGE:0.19" -t "$IMAGE:$BASE_VERSION-local.$short"
+          docker push "$IMAGE:0.19"
+          docker push "$IMAGE:$BASE_VERSION-local.$short"
